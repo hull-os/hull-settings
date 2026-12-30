@@ -1,0 +1,26 @@
+[package]
+name = "settings"
+version = "0.1.0"
+description = "Settings for this desktop: live system settings (theme, audio, input, Bluetooth, network)"
+authors = ["Hull"]
+edition = "2021"
+
+[lib]
+name = "settings_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Dev builds: keep line numbers for backtraces, drop the rest of the debug info
+# (smaller target/, faster link). Dependencies get none.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
