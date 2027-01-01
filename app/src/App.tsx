@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { type DragRef, AppShell, DialogHost, NavHeader, NavItem, Page, RefProvider, ResizableSidebar, SidebarGroup, SidebarSearch, SidebarSection, ToastProvider, TooltipProvider, useNavHistory } from "@chris/ui";
+import { type DragRef, AppShell, DialogHost, NavHeader, NavItem, Page, RefProvider, ResizableSidebar, SidebarGroup, SidebarSearch, SidebarSection, ToastProvider, TooltipProvider, useNavHistory, connectControls } from "@chris/ui";
 import { openRef, resolveRef } from "./api";
 import { AppearancePage } from "./pages/Appearance";
 import { DevicesPage } from "./pages/Devices";
@@ -14,8 +14,19 @@ import { RecordingPage } from "./pages/Recording";
 import { ShortcutsPage } from "./pages/Shortcuts";
 import { NetworkPage } from "./pages/Network";
 import { SystemPage } from "./pages/System";
+import { AccessPage } from "./pages/Access";
 import { SoundPage } from "./pages/Sound";
-import { UsagePage } from "./pages/Usage";
+import { ClaudeUsagePage, SupabaseUsagePage } from "./pages/Usage";
+import { OpenAIPage, OpenCodePage, ProvidersOverview } from "./pages/Providers";
+import { ClaudeLogo, OpenAILogo, OpenCodeLogo, SupabaseLogo } from "./logos";
+
+/** The marks the Providers submenus show in the sidebar. */
+const SERVICE_LOGOS: Partial<Record<PageId, typeof ClaudeLogo>> = {
+  claude: ClaudeLogo,
+  openai: OpenAILogo,
+  supabase: SupabaseLogo,
+  opencode: OpenCodeLogo,
+};
 import { ThemePage } from "./pages/Theme";
 import { WallpaperPage } from "./pages/Wallpaper";
 import { PAGE_ALIASES, PAGES, SETTINGS_INDEX, SUBPAGES, type PageId } from "./pages";
@@ -36,6 +47,9 @@ export function App() {
     return () => void off.then((f) => f());
   }, []);
 
+  // agentd reads this window's live controls and presses declared ones (glasshost --controls: docs/glasshost.md)
+  useEffect(() => connectControls(listen, invoke), []);
+
   const q = query.trim().toLowerCase();
   const hits = useMemo(
     () => (q ? SETTINGS_INDEX.filter((i) => `${i.label} ${i.words} ${PAGES.find((p) => p.id === (SUBPAGES[i.page]?.parent ?? i.page))?.title}`.toLowerCase().includes(q)) : []),
@@ -46,10 +60,10 @@ export function App() {
     setQuery("");
   };
   // a ref that lives in Settings opens its page here (a model: Usage; a build, version or commit: System); the rest in their app
-  const openHere = (r: DragRef) => (r.kind === "model" ? setPage("usage") : ["build", "generation", "commit"].includes(r.kind) ? setPage("system") : openRef(r));
+  const openHere = (r: DragRef) => (r.kind === "model" ? setPage("providers") : ["build", "generation", "commit"].includes(r.kind) ? setPage("system") : openRef(r));
   const sub = SUBPAGES[page];
   const current = PAGES.find((p) => p.id === (sub?.parent ?? page))!; // a sub-page sits under its parent in the sidebar and the path
-  const full = page === "system" || page === "usage";
+  const full = page === "system" || page === "providers" || page === "claude" || page === "supabase" || page === "opencode";
 
   return (
     <ToastProvider>
@@ -86,11 +100,22 @@ export function App() {
                     // a parent with sub-pages slides its children open while it (or one of them) is selected
                     return (
                       <SidebarGroup key={p.id} label={p.title} icon={p.icon} active={page === p.id} open={current.id === p.id} onClick={() => go(p.id)}>
-                        {children.map((id) => (
-                          <NavItem key={id} icon={SUBPAGES[id]!.icon} active={page === id} onClick={() => go(id)} className="pl-7">
-                            {SUBPAGES[id]!.title}
-                          </NavItem>
-                        ))}
+                        {children.map((id) => {
+                          // a service's own mark where there is one (Providers' submenus), else the Lucide icon
+                          const Logo = SERVICE_LOGOS[id];
+                          return (
+                            <NavItem key={id} icon={Logo ? undefined : SUBPAGES[id]!.icon} active={page === id} onClick={() => go(id)} className="pl-7">
+                              {Logo ? (
+                                <span className="flex items-center gap-2">
+                                  <Logo className="size-4" />
+                                  {SUBPAGES[id]!.title}
+                                </span>
+                              ) : (
+                                SUBPAGES[id]!.title
+                              )}
+                            </NavItem>
+                          );
+                        })}
                       </SidebarGroup>
                     );
                   })
@@ -121,6 +146,7 @@ export function App() {
             {/* data-help: the page's entry in the app map (help.ts; page ids are the help ids) */}
             <main data-help={page} className={full ? "flex min-h-0 flex-1 flex-col" : page === "wallpaper" ? "flex flex-col gap-4" : page === "theme" ? "mx-auto flex max-w-6xl flex-col gap-4" : "mx-auto flex max-w-3xl flex-col gap-4"}>
               {page === "home" && <HomePage go={setPage} />}
+              {page === "access" && <AccessPage />}
               {page === "appearance" && <AppearancePage go={setPage} />}
               {page === "devices" && <DevicesPage go={setPage} />}
               {page === "theme" && <ThemePage />}
@@ -133,7 +159,11 @@ export function App() {
               {page === "recording" && <RecordingPage go={setPage} />}
               {page === "shortcuts" && <ShortcutsPage />}
               {page === "network" && <NetworkPage />}
-              {page === "usage" && <UsagePage />}
+              {page === "providers" && <ProvidersOverview go={setPage} />}
+              {page === "claude" && <ClaudeUsagePage />}
+              {page === "openai" && <OpenAIPage />}
+              {page === "supabase" && <SupabaseUsagePage />}
+              {page === "opencode" && <OpenCodePage />}
               {page === "system" && <SystemPage />}
             </main>
           </Page>

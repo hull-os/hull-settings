@@ -80,7 +80,7 @@ export function NetworkPage() {
       >
         <SettingRow label="Wi-Fi" hint={wifiDev?.state === "connected" ? `Connected to ${wifiDev.connection}` : data.wifi_enabled ? "On, not connected" : "Off"}>
           <StatusDot tone={data.wifi_enabled ? "good" : "neutral"} label={data.wifi_enabled ? "on" : "off"} />
-          <Switch label="Wi-Fi" checked={data.wifi_enabled} onChange={(on) => act("Wi-Fi", () => call("wifi_power", { on }))} />
+          <Switch label="Wi-Fi" tool="setWifiPower" checked={data.wifi_enabled} onChange={(on) => act("Wi-Fi", () => call("wifi_power", { on }))} />
         </SettingRow>
         {data.wifi_enabled &&
           (data.networks.length === 0 ? (
@@ -128,7 +128,7 @@ export function NetworkPage() {
         ) : (
           data.vpns.map((v) => (
             <SettingRow key={v.name} label={v.name} hint={v.active ? "Connected" : "Off"}>
-              <Switch label={v.name} checked={v.active} onChange={(up) => act("VPN", () => call("connection_set", { name: v.name, up }))} />
+              <Switch label={v.name} tool="setVpn" checked={v.active} onChange={(up) => act("VPN", () => call("connection_set", { name: v.name, up }))} />
             </SettingRow>
           ))
         )}

@@ -29,6 +29,15 @@ export const appearanceHelp = defineHelp({
   actions: ["setDoNotDisturb"],
 });
 
+export const accessHelp = defineHelp({
+  id: "access",
+  kind: "view",
+  title: "Desktop access",
+  description: "Which agents (the local agent, Claude Code, Codex, Gemini CLI, OpenCode, anything else) may read the open apps' live controls and press the declared ones, and which apps share their controls and field text. Saved in ~/.config/hull/desktop-access.json; every change is logged. Only the owner changes it: no tool here, on purpose.",
+  howTo: ["Turn on Read for an agent to let it see the controls on screen; Act to let it press them (apply and pay still ask you)", "Turn on Controls for an app to share it; Field text shares what is typed in its fields (never passwords or keys)"],
+  actions: [],
+});
+
 export const themeHelp = defineHelp({
   id: "theme",
   kind: "view",
@@ -109,13 +118,49 @@ export const networkHelp = defineHelp({
   actions: ["readNetwork", "setWifiPower", "connectWifi", "forgetWifi", "setVpn"],
 });
 
-export const usageHelp = defineHelp({
-  id: "usage",
+export const providersHelp = defineHelp({
+  id: "providers",
   kind: "view",
-  title: "Usage",
-  description: "How much of each outside service's allowance is used: database data transfer where Supabase is set up (from the apps' meters; absent on a machine with its own local database), each Claude account's 5-hour and weekly plan limits (the desktop app's history and the CLI's status line), and each free cloud model the local agent uses (Groq, Gemini): requests left today by the provider's own count, and the agent's requests over the last 24 hours.",
-  howTo: ["Drag a Claude account or a model into a chat, the terminal or another app: it goes as model:<surface> (claude:cli:ACCOUNT, groq:openai/gpt-oss-120b)"],
+  title: "Providers",
+  description: "Every outside provider in one place: how much of each allowance is used (Claude plan limits, Supabase data transfer, the free cloud models' requests), with a card per provider that opens its own page. Keys are entered by hand only: no tool sets or reads one.",
+  howTo: ["Open a provider's card for its page", "Drag a Claude account or a model into a chat, the terminal or another app: it goes as model:<surface> (claude:cli:ACCOUNT, groq:openai/gpt-oss-120b)"],
+  actions: ["readUsage"],
+});
+
+export const claudeHelp = defineHelp({
+  id: "claude",
+  kind: "view",
+  title: "Claude",
+  parent: "providers",
+  description: "Providers → Claude: each Claude account's 5-hour and weekly plan limits (the desktop app's history and the CLI's status line), and Add account (a desktop sign-in and a terminal sign-in for orchestration).",
+  actions: ["readUsage"],
+});
+
+export const openaiHelp = defineHelp({
+  id: "openai",
+  kind: "view",
+  title: "OpenAI",
+  parent: "providers",
+  description: "Providers → OpenAI: a placeholder until an OpenAI account is set up.",
+});
+
+export const supabaseHelp = defineHelp({
+  id: "supabase",
+  kind: "view",
+  title: "Supabase",
+  parent: "providers",
+  description: "Providers → Supabase: database data transfer this month per app (from the apps' meters), where Supabase is set up; absent on a machine with its own local database.",
   actions: ["readUsage", "openSupabaseUsage"],
+});
+
+export const opencodeHelp = defineHelp({
+  id: "opencode",
+  kind: "view",
+  title: "OpenCode",
+  parent: "providers",
+  description: "Providers → OpenCode: log in and out of OpenCode, and a card per provider under it (Groq, Gemini) with its key (entered by hand, tested with one call, never shown back) and its free-model requests today and over 24 hours.",
+  howTo: ["Paste a provider's key and save: it is tested once and kept in the local agent's key file; OpenCode's terminal sessions read the same file"],
+  actions: ["readUsage"],
 });
 
 // ---- tools (tier: system-map.md → Risk tiers)
@@ -142,6 +187,7 @@ export const setDoNotDisturb = defineTool({
   tier: "do",
   api: "invoke dnd_set { on }",
   surfaces: ["appearance"],
+  control: true,
 });
 
 export const setVolume = defineTool({
@@ -234,6 +280,7 @@ export const setBluetoothPower = defineTool({
   tier: "do",
   api: "invoke bt_power { on }",
   surfaces: ["bluetooth"],
+  control: true,
 });
 
 export const scanBluetooth = defineTool({
@@ -290,6 +337,7 @@ export const setWifiPower = defineTool({
   tier: "do",
   api: "invoke wifi_power { on }",
   surfaces: ["network"],
+  control: true,
 });
 
 export const connectWifi = defineTool({
@@ -316,6 +364,7 @@ export const setVpn = defineTool({
   touches: ["network"],
   api: "invoke connection_set { name, up }",
   surfaces: ["network"],
+  control: true,
 });
 
 // ---- the System page (the build service: ~/system/docs/system-service.md)
@@ -394,6 +443,7 @@ export const setUpgradeNotifications = defineTool({
   tier: "do",
   api: "invoke system_do { action: notify-upgrades, arg: on|off } → sysbuild settings notify-upgrades",
   surfaces: ["system"],
+  control: true,
 });
 
 export const readUsage = defineTool({
@@ -401,7 +451,7 @@ export const readUsage = defineTool({
   description: "Read Supabase data transfer this month per app, each Claude account's plan limits, and each free cloud model's requests and limits (Groq, Gemini; local files only).",
   tier: "read",
   api: "invoke usage_get",
-  surfaces: ["usage"],
+  surfaces: ["providers", "claude", "supabase", "opencode"],
 });
 
 export const openSupabaseUsage = defineTool({
@@ -409,5 +459,5 @@ export const openSupabaseUsage = defineTool({
   description: "Open Supabase's own usage page (the numbers it bills) in the browser. Only where Supabase usage is set up on this machine; otherwise it says so.",
   tier: "show",
   api: "invoke usage_open_supabase",
-  surfaces: ["usage"],
+  surfaces: ["supabase"],
 });

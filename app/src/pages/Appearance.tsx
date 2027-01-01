@@ -46,7 +46,7 @@ export function AppearancePage({ go }: { go: (p: PageId) => void }) {
 
       <Section title="Notifications">
         <SettingRow label="Do not disturb" hint="Hide notifications until turned off">
-          <Switch label="Do not disturb" checked={data.dnd} onChange={(on) => act("Do not disturb", () => call("dnd_set", { on }))} />
+          <Switch label="Do not disturb" tool="setDoNotDisturb" checked={data.dnd} onChange={(on) => act("Do not disturb", () => call("dnd_set", { on }))} />
         </SettingRow>
       </Section>
 

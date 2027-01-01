@@ -40,7 +40,7 @@ export function BluetoothPage() {
       >
         <SettingRow label="Bluetooth" hint={data.powered ? "On" : "Off"}>
           <StatusDot tone={data.powered ? "good" : "neutral"} label={data.powered ? "on" : "off"} />
-          <Switch label="Bluetooth" checked={data.powered} onChange={(on) => act("Bluetooth", () => call("bt_power", { on }))} />
+          <Switch label="Bluetooth" tool="setBluetoothPower" checked={data.powered} onChange={(on) => act("Bluetooth", () => call("bt_power", { on }))} />
         </SettingRow>
       </Section>
 

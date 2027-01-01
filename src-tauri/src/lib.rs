@@ -1,12 +1,19 @@
 //! Settings: live OS settings for this desktop. Every command runs a system tool and returns JSON (or an error
 //! string the UI shows as a toast); the React side never shells out. See ~/system/docs/settings-app.md.
+mod access;
+mod accounts;
+/// Tests that change the process's environment (HOME and friends) hold this, so they never run at once.
+#[cfg(test)]
+pub static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 mod appearance;
 mod audio;
 mod bluetooth;
 mod display;
 mod exec;
 mod inputs;
+mod opencode;
 mod network;
+mod providers;
 mod recording;
 mod shortcuts;
 mod system;
@@ -112,6 +119,14 @@ async fn font_set(name: String) -> R<()> {
 #[tauri::command]
 async fn text_size_set(size: i64) -> R<()> {
     appearance::set_text_size(size)
+}
+#[tauri::command]
+async fn access_get() -> Value {
+    access::get()
+}
+#[tauri::command]
+async fn access_set(group: String, id: String, key: String, on: bool) -> R<Value> {
+    access::set(&group, &id, &key, on)
 }
 #[tauri::command]
 async fn dnd_set(on: bool) -> R<()> {
@@ -304,6 +319,52 @@ async fn usage_open_supabase() -> Result<(), String> {
     usage::open_supabase()
 }
 
+/// The Providers page: which providers have a key (never the key itself).
+#[tauri::command]
+async fn providers_get() -> Value {
+    providers::get()
+}
+
+/// Save a provider's key, or remove it (`key` empty).
+#[tauri::command]
+async fn provider_set(id: String, key: String) -> Result<(), String> {
+    if key.trim().is_empty() {
+        providers::remove(&id)
+    } else {
+        providers::set(&id, &key)
+    }
+}
+
+/// OpenCode: installed or not, and its saved logins.
+#[tauri::command]
+async fn opencode_status() -> Value {
+    opencode::status()
+}
+
+/// Log out of one saved OpenCode login.
+#[tauri::command]
+async fn opencode_logout(target: String, credential: String) -> Result<(), String> {
+    opencode::logout(&target, &credential)
+}
+
+/// Open OpenCode's sign-in in a terminal.
+#[tauri::command]
+async fn opencode_login() -> Result<(), String> {
+    opencode::login()
+}
+
+/// Add a Claude sign-in: its folders and accounts.toml entry, then the desktop app and a terminal sign-in to it.
+#[tauri::command]
+async fn claude_account_add(name: String) -> Result<Value, String> {
+    accounts::add(&name)
+}
+
+/// Test a provider's saved key with one call to its model list.
+#[tauri::command]
+async fn provider_test(id: String) -> Result<Value, String> {
+    providers::test(&id)
+}
+
 #[tauri::command]
 async fn summary() -> Value {
     let a = appearance::get();
@@ -401,6 +462,8 @@ fn invoke_cli(cmd: &str, a: &Value) -> R<Value> {
         "font_set" => to(block_on(font_set(arg!(a, "name")))?),
         "text_size_set" => to(block_on(text_size_set(arg!(a, "size")))?),
         "dnd_set" => to(block_on(dnd_set(arg!(a, "on")))?),
+        "access_get" => to(block_on(access_get())),
+        "access_set" => to(block_on(access_set(arg!(a, "group"), arg!(a, "id"), arg!(a, "key"), arg!(a, "on")))?),
         "hypr_set" => to(block_on(hypr_set(arg!(a, "key"), arg!(a, "value")))?),
         "recording_get" => to(block_on(recording_get())?),
         "recording_act" => to(block_on(recording_act(arg!(a, "name"), arg!(a, "args")))?),
@@ -462,6 +525,13 @@ fn invoke_cli(cmd: &str, a: &Value) -> R<Value> {
         "system_do" => to(block_on(system_do(arg!(a, "action"), arg!(a, "arg")))?),
         "usage_get" => to(block_on(usage_get())),
         "usage_open_supabase" => to(block_on(usage_open_supabase())?),
+        "providers_get" => to(block_on(providers_get())),
+        "provider_set" => to(block_on(provider_set(arg!(a, "id"), arg!(a, "key")))?),
+        "provider_test" => to(block_on(provider_test(arg!(a, "id")))?),
+        "claude_account_add" => to(block_on(claude_account_add(arg!(a, "name")))?),
+        "opencode_status" => to(block_on(opencode_status())),
+        "opencode_logout" => to(block_on(opencode_logout(arg!(a, "target"), arg!(a, "credential")))?),
+        "opencode_login" => to(block_on(opencode_login())?),
         _ => Err(format!("no command {cmd:?} (the window's commands: lib.rs invoke_handler)")),
     }
 }
@@ -506,6 +576,11 @@ pub fn run() {
     }
     if let [_, flag, cmd, rest @ ..] = args.as_slice() {
         if flag == "--invoke" {
+            // who may read and act on the desktop is the owner's, in the window only: never through the outside door
+            if cmd == "access_set" {
+                println!("{}", json!({ "error": "Desktop access changes only in the Settings window (Settings → Desktop access)" }));
+                std::process::exit(1);
+            }
             let a: Value = match rest {
                 [] => json!({}),
                 [j] => serde_json::from_str(j).unwrap_or_else(|e| { println!("{}", json!({ "error": format!("arguments are one JSON object: {e}") })); std::process::exit(2) }),
@@ -587,7 +662,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             start_page,
-            system_theme, appearance_get, wallpaper_set, theme_set, theme_colors_get, theme_palettes_get, theme_overrides_get, theme_color_set, theme_color_reset, font_set, text_size_set, dnd_set, hypr_set,
+            system_theme, appearance_get, wallpaper_set, theme_set, theme_colors_get, theme_palettes_get, theme_overrides_get, theme_color_set, theme_color_reset, font_set, text_size_set, dnd_set, access_get, access_set, hypr_set,
             recording_get, recording_act, recording_record, recording_launch, recording_show,
             shortcuts_get, display_get, display_apply, display_keep, display_revert, display_revert_now, night_set, nightlight_restore,
             audio_get, audio_volume, audio_mute, audio_default,
@@ -596,6 +671,8 @@ pub fn run() {
             net_get, wifi_power, wifi_scan, wifi_connect, wifi_forget, connection_set,
             summary, system_get, system_do,
             usage_get, usage_open_supabase,
+            providers_get, provider_set, provider_test, claude_account_add,
+            opencode_status, opencode_logout, opencode_login,
             ref_show, ref_open,
         ])
         .run(tauri::generate_context!())

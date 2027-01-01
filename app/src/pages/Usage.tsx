@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Button, dragRefProps, modelFromCloud, modelFromSurface, modelRef, type DragRef } from "@chris/ui";
+import { Button, Input, dragRefProps, modelFromCloud, modelFromSurface, modelRef, type DragRef } from "@chris/ui";
 import { CHART_COLORS, CycleChart, RingGauge } from "@chris/ui/charts";
 import { call, useAct, useData } from "../api";
 import { ClaudeLogo, GeminiLogo, GroqLogo, SupabaseLogo, Titled } from "../logos";
-import { Loading } from "../ui";
+import { Empty, Loading } from "../ui";
 
 // Settings → Usage (docs/settings-app.md → Usage): how much of each outside service's allowance is used, read from
 // local files and the usage ledger (src-tauri/src/usage.rs). A full-window board, no scrolling: Supabase large top left, the Claude
@@ -66,14 +66,92 @@ const date = (d: Date) => d.toLocaleDateString([], { day: "numeric", month: "sho
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const floorHour = (t: number) => Math.floor(t / HOUR) * HOUR;
 
-export function UsagePage() {
+const BOARD = "grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,3fr)_minmax(19rem,2fr)] lg:overflow-hidden";
+
+/** Claude: the plan limits of each account (the usage ledger). Under Providers → Claude. */
+export function ClaudeUsagePage() {
+  const { data, error } = useData<UsageData>("usage_get", 30000);
+  if (!data) return <Loading error={error} />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ClaudeSignIn />
+      <div className={BOARD}>
+        <Claude data={data.claude} wide />
+      </div>
+    </div>
+  );
+}
+
+/** Add a Claude sign-in: a desktop app and a terminal login, for the orchestration. The owner signs in in both windows;
+ *  the account's graph appears here once its desktop app has reported usage. (Settings → Providers → Claude.) */
+function ClaudeSignIn() {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; tone: "good" | "bad" } | null>(null);
+  const add = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await call<{ key: string; error: string }>("claude_account_add", { name });
+      setName("");
+      setNote(
+        r.error
+          ? { text: `Added ${r.key}, but a window did not open: ${r.error}`, tone: "bad" }
+          : { text: `Added ${r.key}. Sign in in the Claude window and the terminal that opened; its graph appears here once it has reported.`, tone: "good" },
+      );
+    } catch (e) {
+      setNote({ text: `Could not add the sign-in: ${String(e)}`, tone: "bad" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Name for the new Claude sign-in"
+        aria-label="New Claude sign-in name"
+        className="max-w-xs"
+      />
+      <Button variant="primary" disabled={!name.trim()} loading={busy} onClick={add}>
+        Add a sign-in
+      </Button>
+      {note && <span className={`text-sm ${note.tone === "bad" ? "text-destructive" : "text-muted-foreground"}`}>{note.text}</span>}
+    </div>
+  );
+}
+
+/** Supabase: the database transfer against the free allowance. Under Providers → Supabase. */
+export function SupabaseUsagePage() {
   const { data, error, reload } = useData<UsageData>("usage_get", 30000);
   const act = useAct(reload);
   if (!data) return <Loading error={error} />;
+  if (!data.supabase) return <Empty>Supabase is not set up on this machine.</Empty>;
   return (
-    <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,3fr)_minmax(19rem,2fr)] lg:overflow-hidden">
-      {data.supabase && <Supabase data={data.supabase} open={() => act("Open Supabase usage", () => call("usage_open_supabase"))} />}
-      <Claude data={data.claude} wide={!data.supabase} />
+    <div className={BOARD}>
+      <Supabase data={data.supabase} open={() => act("Open Supabase usage", () => call("usage_open_supabase"))} />
+    </div>
+  );
+}
+
+/** One provider's free-tier graph (its models): shown on its card on the OpenCode page once its key is set. */
+export function ProviderUsage({ provider }: { provider: string }) {
+  const { data, error } = useData<UsageData>("usage_get", 30000);
+  if (!data) return <Loading error={error} />;
+  return (
+    <div className="h-72 min-h-0 overflow-hidden">
+      <Cloud data={data.cloud ?? {}} only={provider} />
+    </div>
+  );
+}
+
+/** The free cloud models OpenCode's providers serve (Groq, Gemini): what the local agent sent and what is left. */
+export function CloudUsagePage() {
+  const { data, error } = useData<UsageData>("usage_get", 30000);
+  if (!data) return <Loading error={error} />;
+  return (
+    <div className={BOARD}>
       <Cloud data={data.cloud ?? {}} />
     </div>
   );
@@ -463,8 +541,8 @@ function CloudModelColumn({ m }: { m: CloudModel }) {
 
 /** The bottom row, the board's full width: one panel per provider side by side, each as wide as its models need, one
  *  column per model. A provider the agent hasn't used yet still has its panel, saying so. */
-function Cloud({ data }: { data: Record<string, CloudModel> }) {
-  const providers = [...new Set([...PROVIDERS, ...Object.values(data).map((m) => m.provider)])];
+function Cloud({ data, only }: { data: Record<string, CloudModel>; only?: string }) {
+  const providers = only ? [only] : [...new Set([...PROVIDERS, ...Object.values(data).map((m) => m.provider)])];
   return (
     <div className="flex flex-col gap-px lg:col-span-2 lg:col-start-1 lg:min-h-0 lg:flex-row lg:row-start-2">
       {providers.map((p) => {

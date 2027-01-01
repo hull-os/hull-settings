@@ -106,7 +106,7 @@ export function SystemPage() {
                   onCommit={(v) => act("Downloads", () => call("system_do", { action: "downloads", arg: String(v) })).finally(() => setDownloads(null))} />
               </SettingRow>
               <SettingRow label="Notify me when upgrades are available" hint="Once per new NixOS release, with Upgrade and Later.">
-                <Switch label="Notify me when upgrades are available" checked={st.settings.notify_upgrades}
+                <Switch label="Notify me when upgrades are available" tool="setUpgradeNotifications" checked={st.settings.notify_upgrades}
                   onChange={(on) => act("Upgrade notifications", () => call("system_do", { action: "notify-upgrades", arg: on ? "on" : "off" }))} />
               </SettingRow>
               <p className="pt-2 text-xs text-muted-foreground">Updates checked {ago(up?.checked_at)}.</p>

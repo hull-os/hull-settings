@@ -1,6 +1,6 @@
 import type { IconName } from "@chris/ui";
 
-export type PageId = "home" | "appearance" | "devices" | "sound" | "inputs" | "keyboard" | "bluetooth" | "network" | "usage" | "system" | "wallpaper" | "theme" | "display" | "shortcuts" | "recording";
+export type PageId = "home" | "appearance" | "devices" | "sound" | "inputs" | "keyboard" | "bluetooth" | "network" | "providers" | "claude" | "openai" | "supabase" | "opencode" | "system" | "wallpaper" | "theme" | "display" | "shortcuts" | "recording" | "access";
 
 /** Pages are organized by what you're doing (docs/settings-app.md): Sound = what you hear, Mic & Camera = what
  *  captures you. Old ids still accepted by `settings --page` are mapped in `PAGE_ALIASES`. */
@@ -11,7 +11,8 @@ export const PAGES: { id: Exclude<PageId, "wallpaper" | "theme">; title: string;
   { id: "shortcuts", title: "Keyboard shortcuts", hint: "Every key combination and what it does", icon: "list" },
   { id: "recording", title: "Recording & Streaming", hint: "Screen recording, scenes, save folder and live streaming (OBS)", icon: "video" },
   { id: "network", title: "Network & Connections", hint: "Wired, Wi-Fi and VPN", icon: "wifi" },
-  { id: "usage", title: "Usage", hint: "Claude plan limits, free-model quotas and database transfer", icon: "cloud" },
+  { id: "providers", title: "Providers", hint: "Usage of every provider, and the API keys for OpenCode, Groq and Gemini", icon: "cloud" },
+  { id: "access", title: "Desktop access", hint: "Which agents may read the screen's controls and press them", icon: "shield-check" },
   { id: "system", title: "System", hint: "Updates, builds, health and system versions", icon: "hard-drive" },
 ];
 
@@ -25,10 +26,14 @@ export const SUBPAGES: Partial<Record<PageId, { title: string; icon: IconName; p
   keyboard: { title: "Keyboard & Mouse", icon: "keyboard", parent: "devices" },
   display: { title: "Display", icon: "monitor", parent: "devices" },
   bluetooth: { title: "Bluetooth", icon: "bluetooth", parent: "devices" },
+  claude: { title: "Claude", icon: "bot", parent: "providers" },
+  openai: { title: "OpenAI", icon: "sparkles", parent: "providers" },
+  supabase: { title: "Supabase", icon: "database", parent: "providers" },
+  opencode: { title: "OpenCode", icon: "terminal", parent: "providers" },
 };
 
 /** Page ids from before the 2026-12-12 split (the bar's volume click opens `audio`). */
-export const PAGE_ALIASES: Record<string, PageId> = { audio: "sound" };
+export const PAGE_ALIASES: Record<string, PageId> = { audio: "sound", usage: "providers" };
 
 /** What the Home search looks through: every setting, with the words people might type. */
 export const SETTINGS_INDEX: { label: string; page: PageId; words: string }[] = [
@@ -37,6 +42,7 @@ export const SETTINGS_INDEX: { label: string; page: PageId; words: string }[] = 
   { label: "Wallpaper", page: "wallpaper", words: "background splash animated image desktop login" },
   { label: "Font", page: "appearance", words: "typeface inter" },
   { label: "Text size", page: "appearance", words: "scale zoom bigger smaller" },
+  { label: "Desktop access", page: "access", words: "agents permissions privacy claude codex gemini opencode read act controls screen" },
   { label: "Do not disturb", page: "appearance", words: "notifications mako quiet mute" },
   { label: "Window animations", page: "appearance", words: "motion hyprland effects" },
   { label: "Output volume", page: "sound", words: "audio sound speakers loudness mute" },
@@ -65,8 +71,13 @@ export const SETTINGS_INDEX: { label: string; page: PageId; words: string }[] = 
   { label: "Wired connection", page: "network", words: "ethernet ip address dns gateway" },
   { label: "Known networks", page: "network", words: "saved forget wifi" },
   { label: "VPN", page: "network", words: "tunnel wireguard" },
-  { label: "Database transfer", page: "usage", words: "supabase egress data transfer quota free plan limit" },
-  { label: "Claude usage", page: "usage", words: "anthropic plan limit 5-hour weekly quota account cli desktop" },
+  { label: "Database transfer", page: "supabase", words: "supabase egress data transfer quota free plan limit" },
+  { label: "Claude usage", page: "claude", words: "anthropic plan limit 5-hour weekly quota account cli desktop" },
+  { label: "OpenAI account", page: "openai", words: "openai chatgpt account api key" },
+  { label: "OpenCode", page: "opencode", words: "coding terminal harness providers keys" },
+  { label: "Groq key", page: "opencode", words: "groq api key provider free model" },
+  { label: "Gemini key", page: "opencode", words: "gemini google api key provider free model" },
+  { label: "API keys", page: "opencode", words: "provider key groq gemini opencode api token add replace remove test" },
   { label: "Updates", page: "system", words: "upgrade nixos version new update available" },
   { label: "Build status", page: "system", words: "build sysbuild rebuild progress queue" },
   { label: "Roll back", page: "system", words: "rollback generation previous version undo" },
